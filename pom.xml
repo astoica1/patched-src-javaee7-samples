@@ -581,6 +581,8 @@
              <properties>
                 <!-- Client-cert needs complicated cert setup, which hasn't been done -->
                 <skipServletClientCertificate>true</skipServletClientCertificate>
+                <!-- Fresh JVM per test class, as some samples share static state (e.g. batch/scheduling latches) -->
+                <reuseForks>false</reuseForks>
             </properties>
 
             <dependencies>
@@ -592,6 +594,28 @@
                         <exclusion>
                             <groupId>org.glassfish.grizzly</groupId>
                             <artifactId>grizzly-http-server</artifactId>
+                        </exclusion>
+                        <exclusion>
+                            <!-- payara-embedded-all bundles a newer Grizzly; this older copy breaks the server startup -->
+                            <groupId>org.glassfish.grizzly</groupId>
+                            <artifactId>grizzly-framework</artifactId>
+                        </exclusion>
+                        <!-- payara-embedded-all bundles its own Jersey; a second, older copy breaks JAX-RS applications -->
+                        <exclusion>
+                            <groupId>org.glassfish.jersey.core</groupId>
+                            <artifactId>*</artifactId>
+                        </exclusion>
+                        <exclusion>
+                            <groupId>org.glassfish.jersey.inject</groupId>
+                            <artifactId>*</artifactId>
+                        </exclusion>
+                        <exclusion>
+                            <groupId>org.glassfish.jersey.media</groupId>
+                            <artifactId>*</artifactId>
+                        </exclusion>
+                        <exclusion>
+                            <groupId>org.glassfish.jersey.ext</groupId>
+                            <artifactId>*</artifactId>
                         </exclusion>
                     </exclusions>
                 </dependency>
@@ -623,6 +647,25 @@
                         <filtering>true</filtering>
                     </testResource>
                 </testResources>
+                <plugins>
+                    <plugin>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <!-- payara-embedded-all bundles the Java EE APIs; the older javaee-api jar would shadow them -->
+                            <classpathDependencyExcludes>
+                                <classpathDependencyExclude>javax:javaee-api</classpathDependencyExclude>
+                                <!-- likewise for the ancient Servlet 2.3 API pulled in by some test dependencies -->
+                                <classpathDependencyExclude>javax.servlet:servlet-api</classpathDependencyExclude>
+                                <!-- CDI 1.0 API pulled in by the Maven resolver libraries; Weld requires 1.1 or better -->
+                                <classpathDependencyExclude>javax.enterprise:cdi-api</classpathDependencyExclude>
+                            </classpathDependencyExcludes>
+                            <systemPropertyVariables>
+                                <skipEAR>${skipEAR}</skipEAR>
+                                <javaEEServer>payara-embedded</javaEEServer>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </plugin>
+                </plugins>
             </build>
         </profile>
 

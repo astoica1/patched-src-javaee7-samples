@@ -56,6 +56,8 @@ public class ServerOperations {
             cmd.add("u1");
             
             CliCommands.payaraGlassFish(cmd);
+        } else if ("payara-embedded".equals(javaEEServer)) {
+            addUserToEmbeddedFileRealm("u1", "p1", "g1");
         } else {
             if (javaEEServer == null) {
                 System.out.println("javaEEServer not specified");
@@ -69,6 +71,38 @@ public class ServerOperations {
         // WildFly ./bin/add-user.sh -a -u u1 -p p1 -g g1
     }
     
+    /**
+     * The embedded server runs in the test JVM, so the file realm can be called directly. Reflection is used
+     * as the embedded server is not a dependency of this module.
+     */
+    private static void addUserToEmbeddedFileRealm(String user, String password, String group) {
+        try {
+            // The realms are only created when the security service is initialized, which the embedded server of
+            // some Payara versions does lazily, so make sure that has happened
+            Class<?> globals = Class.forName("org.glassfish.internal.api.Globals");
+            globals.getMethod("get", Class.class).invoke(null, Class.forName("com.sun.enterprise.security.SecurityLifecycle"));
+
+            // Make the login modules of the realms available, if the server hasn't done so yet
+            String instanceRoot = System.getProperty("com.sun.aas.instanceRoot");
+            if (System.getProperty("java.security.auth.login.config") == null && instanceRoot != null) {
+                System.setProperty("java.security.auth.login.config", Paths.get(instanceRoot, "config", "login.conf").toString());
+                javax.security.auth.login.Configuration.getConfiguration().refresh();
+            }
+
+            Object realm = Class.forName("com.sun.enterprise.security.auth.realm.Realm")
+                                .getMethod("getInstance", String.class)
+                                .invoke(null, "file");
+
+            realm.getClass()
+                 .getMethod("addUser", String.class, char[].class, String[].class)
+                 .invoke(realm, user, password.toCharArray(), new String[] { group });
+
+            realm.getClass().getMethod("persist").invoke(realm);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Could not add user to embedded file realm", e);
+        }
+    }
+
     public static void addCertificateToContainerTrustStore(Certificate clientCertificate) {
         
         String javaEEServer = System.getProperty("javaEEServer");
