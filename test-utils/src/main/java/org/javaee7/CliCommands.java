@@ -28,6 +28,11 @@ public class CliCommands {
 
     public static int payaraGlassFish(List<String> cliCommands, List<String> output) {
 
+        if (ServerOperations.isEmbedded() && !cliCommands.isEmpty()) {
+            // The embedded server runs in this JVM, so run the command in-process
+            return ServerOperations.runEmbeddedCommand(cliCommands.get(0), cliCommands.subList(1, cliCommands.size()).toArray(new String[0]));
+        }
+
         String gfHome = System.getProperty("payara.home");
         if (gfHome == null) {
             logger.info("payara.home not specified");

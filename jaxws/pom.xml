@@ -52,4 +52,32 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>payara-server-embedded</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <!-- payara-embedded-all bundles Metro; jaxws-rt (and its transitives) on the test classpath
+                                 would shadow it and break the endpoint deployment (ClassNotFoundException: TransportTubeFactory) -->
+                            <classpathDependencyExcludes combine.children="append">
+                                <classpathDependencyExclude>com.sun.xml.ws:jaxws-rt</classpathDependencyExclude>
+                                <classpathDependencyExclude>com.sun.xml.ws:policy</classpathDependencyExclude>
+                                <classpathDependencyExclude>com.sun.xml.bind:jaxb-impl</classpathDependencyExclude>
+                                <classpathDependencyExclude>com.sun.xml.stream.buffer:streambuffer</classpathDependencyExclude>
+                                <classpathDependencyExclude>com.sun.xml.fastinfoset:FastInfoset</classpathDependencyExclude>
+                                <classpathDependencyExclude>com.sun.xml.messaging.saaj:saaj-impl</classpathDependencyExclude>
+                                <classpathDependencyExclude>jakarta.xml.ws:jakarta.xml.ws-api</classpathDependencyExclude>
+                                <classpathDependencyExclude>jakarta.xml.soap:jakarta.xml.soap-api</classpathDependencyExclude>
+                                <classpathDependencyExclude>jakarta.jws:jakarta.jws-api</classpathDependencyExclude>
+                            </classpathDependencyExcludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

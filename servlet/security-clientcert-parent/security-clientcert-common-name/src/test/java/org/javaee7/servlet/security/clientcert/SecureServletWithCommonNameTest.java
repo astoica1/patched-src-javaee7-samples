@@ -134,11 +134,14 @@ public class SecureServletWithCommonNameTest {
         // This is needed because the server is using a self-signed certificate
 
         // Get the server's certificate chain
-        X509Certificate[] serverCerts = getCertificateChainFromServer("localhost", 8181);
+        X509Certificate[] serverCerts = getCertificateChainFromServer("localhost", ServerOperations.getContainerHttpsPort());
 
         // Create a temporary trust store with the server's certificate
         String trustStorePath = createTempJKSTrustStore(serverCerts);
-        System.setProperty("javax.net.ssl.trustStore", trustStorePath);
+        if (!ServerOperations.isEmbedded()) {
+            // The embedded server shares this JVM, and would then use this trust store instead of its own
+            System.setProperty("javax.net.ssl.trustStore", trustStorePath);
+        }
         System.out.println("Using custom trust store with server certificate at: " + trustStorePath);;
         
         System.out.println("Adding user for glassfish-remote");

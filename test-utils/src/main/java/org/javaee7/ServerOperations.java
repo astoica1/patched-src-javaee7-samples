@@ -143,6 +143,8 @@ public class ServerOperations {
             }
 
             restartContainer(domain);
+        } else if (isEmbedded()) {
+            addCertificateToEmbeddedTrustStore(clientCertificate);
         } else {
             if (javaEEServer == null) {
                 System.out.println("javaEEServer not specified");
@@ -151,6 +153,105 @@ public class ServerOperations {
             }
         }
 
+    }
+
+    public static boolean isEmbedded() {
+        return "payara-embedded".equals(System.getProperty("javaEEServer"));
+    }
+
+    /**
+     * The embedded server listens for HTTPS on 8182, while a remote server uses 8181.
+     */
+    public static int getContainerHttpsPort() {
+        return isEmbedded() ? 8182 : 8181;
+    }
+
+    /**
+     * The embedded server can't be restarted by code, so the trust store of its instance is updated in place and
+     * the HTTPS listener is then reconfigured so it re-reads the trust store.
+     */
+    private static void addCertificateToEmbeddedTrustStore(Certificate clientCertificate) {
+        String trustStore = System.getProperty("javax.net.ssl.trustStore");
+        if (trustStore == null) {
+            trustStore = System.getProperty("com.sun.aas.instanceRoot") + "/config/cacerts.jks";
+        }
+        logger.info("*** Adding certificate to embedded container trust store: " + trustStore);
+
+        try {
+            KeyStore keyStore = KeyStore.getInstance("JKS");
+            try (InputStream in = new FileInputStream(trustStore)) {
+                keyStore.load(in, "changeit".toCharArray());
+            }
+            keyStore.setCertificateEntry("arquillianClientTestCert", clientCertificate);
+            try (FileOutputStream out = new FileOutputStream(trustStore)) {
+                keyStore.store(out, "changeit".toCharArray());
+            }
+        } catch (KeyStoreException | NoSuchAlgorithmException | CertificateException | IOException e) {
+            throw new IllegalStateException(e);
+        }
+
+        reloadEmbeddedHttpsListener();
+    }
+
+    /**
+     * Toggling a property of the HTTPS listener makes the server rebuild its SSL context.
+     */
+    public static void reloadEmbeddedHttpsListener() {
+        String ssl = "configs.config.server-config.network-config.protocols.protocol.https-listener.ssl.";
+        runEmbeddedCommand("set", ssl + "ssl3-enabled=true");
+        runEmbeddedCommand("set", ssl + "ssl3-enabled=false");
+    }
+
+    /**
+     * Runs an asadmin command inside the embedded server, which runs in the test JVM. Reflection is used as the
+     * embedded server is not a dependency of this module.
+     */
+    public static int runEmbeddedCommand(String command, String... operands) {
+        try {
+            Object locator = Class.forName("org.glassfish.internal.api.Globals")
+                                  .getMethod("getDefaultBaseServiceLocator")
+                                  .invoke(null);
+            Class<?> locatorClass = Class.forName("org.glassfish.hk2.api.ServiceLocator");
+            Class<?> runnerClass = Class.forName("org.glassfish.api.admin.CommandRunner");
+            Class<?> reportClass = Class.forName("org.glassfish.api.ActionReport");
+            Class<?> parametersClass = Class.forName("org.glassfish.api.admin.ParameterMap");
+
+            Object runner = locatorClass.getMethod("getService", Class.class, java.lang.annotation.Annotation[].class)
+                                        .invoke(locator, runnerClass, new java.lang.annotation.Annotation[0]);
+            Object report = locatorClass.getMethod("getService", Class.class, String.class, java.lang.annotation.Annotation[].class)
+                                        .invoke(locator, reportClass, "plain", new java.lang.annotation.Annotation[0]);
+
+            Object parameters = parametersClass.newInstance();
+            for (String operand : operands) {
+                parametersClass.getMethod("add", Object.class, Object.class).invoke(parameters, "DEFAULT", operand);
+            }
+
+            // The commands need an authorized subject, which is the one the server uses for its own internal commands
+            Class<?> adminClass = Class.forName("org.glassfish.internal.api.InternalSystemAdministrator");
+            Object admin = locatorClass.getMethod("getService", Class.class, java.lang.annotation.Annotation[].class)
+                                       .invoke(locator, adminClass, new java.lang.annotation.Annotation[0]);
+            Object subject = adminClass.getMethod("getSubject").invoke(admin);
+
+            Object invocation = runnerClass.getMethod("getCommandInvocation", String.class, reportClass, javax.security.auth.Subject.class)
+                                           .invoke(runner, command, report, subject);
+            // Use the public interface, as the implementation class isn't accessible
+            Class<?> invocationClass = Class.forName("org.glassfish.api.admin.CommandRunner$CommandInvocation");
+            invocation = invocationClass.getMethod("parameters", parametersClass).invoke(invocation, parameters);
+            invocationClass.getMethod("execute").invoke(invocation);
+
+            Object exitCode = reportClass.getMethod("getActionExitCode").invoke(report);
+            System.out.println("Embedded " + command + " " + java.util.Arrays.toString(operands) + " -> " + exitCode
+                    + " " + reportClass.getMethod("getMessage").invoke(report));
+            if ("SUCCESS".equals(String.valueOf(exitCode))) {
+                for (String operand : operands) {
+                    reloadEmbeddedCertificateRealm(operand);
+                }
+                return 0;
+            }
+            return 1;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Could not run command in embedded server", e);
+        }
     }
 
     public static URL toContainerHttps(URL url) {
@@ -162,13 +263,13 @@ public class ServerOperations {
 
         // String protocol, String host, int port, String file
 
-        if ("glassfish-remote".equals(javaEEServer) || "payara-remote".equals(javaEEServer)) {
+        if ("glassfish-remote".equals(javaEEServer) || "payara-remote".equals(javaEEServer) || isEmbedded()) {
 
             try {
                 URL httpsUrl = new URL(
                     "https",
                     url.getHost(),
-                    8181,
+                    getContainerHttpsPort(),
                     url.getFile()
                 );
 
@@ -254,7 +355,9 @@ public class ServerOperations {
 
         String javaEEServer = System.getProperty("javaEEServer");
 
-        if ("glassfish-remote".equals(javaEEServer) || "payara-remote".equals(javaEEServer)) {
+        if (isEmbedded()) {
+            System.out.println("Embedded server can't be restarted by code, skipping restart");
+        } else if ("glassfish-remote".equals(javaEEServer) || "payara-remote".equals(javaEEServer)) {
 
             System.out.println("Restarting domain");
 
@@ -371,5 +474,27 @@ public class ServerOperations {
         // TODO: support other servers than Payara and GlassFish
 
         // WildFly ./bin/add-user.sh -a -u u1 -p p1 -g g1
+    }
+
+    /**
+     * The certificate realm reads its properties from its own copy, which a restart refreshes on a normal server.
+     * When a property of the certificate realm is set, that copy is updated so the embedded server uses the new value.
+     */
+    private static void reloadEmbeddedCertificateRealm(String setOperand) {
+        String prefix = "configs.config.server-config.security-service.auth-realm.certificate.property.";
+        if (!setOperand.startsWith(prefix) || !setOperand.contains("=")) {
+            return;
+        }
+
+        try {
+            String name = setOperand.substring(prefix.length(), setOperand.indexOf('='));
+            String value = setOperand.substring(setOperand.indexOf('=') + 1);
+
+            Class<?> realmClass = Class.forName("com.sun.enterprise.security.auth.realm.Realm");
+            Object realm = realmClass.getMethod("getInstance", String.class).invoke(null, "certificate");
+            realmClass.getMethod("setProperty", String.class, String.class).invoke(realm, name, value);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Could not update embedded certificate realm", e);
+        }
     }
 }
