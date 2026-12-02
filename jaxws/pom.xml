@@ -61,6 +61,12 @@
                     <plugin>
                         <artifactId>maven-surefire-plugin</artifactId>
                         <configuration>
+                            <!-- The test resolves the endpoint's Maven dependencies at runtime, which can need HTTPS. Once the
+                                 embedded server has started, the JVM's default key store has no password, so that download
+                                 fails with "Password must not be null" -->
+                            <systemPropertyVariables>
+                                <javax.net.ssl.keyStorePassword>changeit</javax.net.ssl.keyStorePassword>
+                            </systemPropertyVariables>
                             <!-- payara-embedded-all bundles Metro; jaxws-rt (and its transitives) on the test classpath
                                  would shadow it and break the endpoint deployment (ClassNotFoundException: TransportTubeFactory) -->
                             <classpathDependencyExcludes combine.children="append">
