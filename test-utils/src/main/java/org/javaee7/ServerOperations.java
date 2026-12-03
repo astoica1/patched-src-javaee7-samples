@@ -114,10 +114,10 @@ public class ServerOperations {
                 return;
             }
 
-            String domain = System.getProperty("payara.domain");
+            String domain = System.getProperty("payara.domain.name");
             if (domain == null) {
                 domain = getPayaraDomainFromServer();
-                logger.info("Using domain \"" + domain + "\" obtained from server. If this is not correct use -Dpayara.domain to override.");
+                logger.info("Using domain \"" + domain + "\" obtained from server. If this is not correct use -Dpayara.domain.name to override.");
             }
 
             Path cacertsPath = gfHomePath.resolve("glassfish/domains/" + domain + "/config/cacerts.jks");
@@ -317,7 +317,7 @@ public class ServerOperations {
         }
 
         if (domain == null) {
-            throw new IllegalStateException("Running domain could not be obtained for target Payara. Please specify explicitly using -Dpayara.domain");
+            throw new IllegalStateException("Running domain could not be obtained for target Payara. Please specify explicitly using -Dpayara.domain.name");
         }
 
         return domain;
@@ -367,7 +367,7 @@ public class ServerOperations {
 
             String restartDomain = domain;
             if (restartDomain == null) {
-                restartDomain = System.getProperty("payara.domain");
+                restartDomain = System.getProperty("payara.domain.name");
             }
 
             if (restartDomain == null) {
