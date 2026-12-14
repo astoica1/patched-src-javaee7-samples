@@ -13,14 +13,15 @@ import jakarta.ws.rs.client.WebTarget;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
-import org.javaee7.jaxrs.ejb.lookup.iface.jar.HelloEndpoint;
-import org.javaee7.jaxrs.ejb.lookup.iface.war.DefaultInterfaceApplication;
 import org.javaee7.jaxrs.ejb.lookup.iface.war.IllegalInterfaceBean;
 import org.jboss.arquillian.container.test.api.Deployment;
 import org.jboss.arquillian.junit.Arquillian;
 import org.jboss.arquillian.test.api.ArquillianResource;
+import org.jboss.shrinkwrap.api.Filters;
+import org.jboss.shrinkwrap.api.GenericArchive;
 import org.jboss.shrinkwrap.api.ShrinkWrap;
 import org.jboss.shrinkwrap.api.asset.EmptyAsset;
+import org.jboss.shrinkwrap.api.importer.ExplodedImporter;
 import org.jboss.shrinkwrap.api.spec.JavaArchive;
 import org.jboss.shrinkwrap.api.spec.WebArchive;
 import org.junit.After;
@@ -38,6 +39,16 @@ import org.junit.runner.RunWith;
  */
 @RunWith(Arquillian.class)
 public class WarTest {
+
+    /**
+     * This module's compiled classes, read from a directory instead of the classpath. The payara-server-embedded
+     * profile keeps them off the test classpath, because the embedded server runs in the test JVM, and the web modules
+     * of an ear would otherwise load each other's JAX-RS applications from there (see EarTest).
+     */
+    private static final GenericArchive CLASSES = ShrinkWrap.create(GenericArchive.class)
+        .as(ExplodedImporter.class).importDirectory(System.getProperty("deploymentClassesDirectory"))
+        .as(GenericArchive.class);
+
 
     @Rule
     public final TestName name = new TestName();
@@ -82,10 +93,11 @@ public class WarTest {
     @Deployment
     public static WebArchive getArchiveToDeploy() throws Exception {
         final JavaArchive library = ShrinkWrap.create(JavaArchive.class, "WarTest-api.jar") //
-            .addPackages(true, HelloEndpoint.class.getPackage());
+            .merge(CLASSES, Filters.include("/org/javaee7/jaxrs/ejb/lookup/iface/jar/.*"));
 
         final WebArchive module = ShrinkWrap.create(WebArchive.class, "WarTest.war") //
-            .addPackages(true, DefaultInterfaceApplication.class.getPackage()) //
+            .merge(CLASSES, "/WEB-INF/classes", //
+                Filters.include("/WEB-INF/classes/org/javaee7/jaxrs/ejb/lookup/iface/war/.*")) //
             .addAsLibraries(library) //
             .addAsWebInfResource(EmptyAsset.INSTANCE, "beans.xml"); //
 

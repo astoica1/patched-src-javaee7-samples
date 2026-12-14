@@ -14,14 +14,15 @@ import jakarta.ws.rs.client.WebTarget;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
-import org.javaee7.jaxrs.ejb.lookup.iface.jar.HelloEndpoint;
-import org.javaee7.jaxrs.ejb.lookup.iface.war.DefaultInterfaceApplication;
 import org.javaee7.jaxrs.ejb.lookup.iface.war.IllegalInterfaceBean;
 import org.jboss.arquillian.container.test.api.Deployment;
 import org.jboss.arquillian.junit.Arquillian;
 import org.jboss.arquillian.test.api.ArquillianResource;
+import org.jboss.shrinkwrap.api.Filters;
+import org.jboss.shrinkwrap.api.GenericArchive;
 import org.jboss.shrinkwrap.api.ShrinkWrap;
 import org.jboss.shrinkwrap.api.asset.EmptyAsset;
+import org.jboss.shrinkwrap.api.importer.ExplodedImporter;
 import org.jboss.shrinkwrap.api.spec.EnterpriseArchive;
 import org.jboss.shrinkwrap.api.spec.JavaArchive;
 import org.jboss.shrinkwrap.api.spec.WebArchive;
@@ -40,6 +41,16 @@ import org.junit.runner.RunWith;
  */
 @RunWith(Arquillian.class)
 public class EarTest {
+
+    /**
+     * This module's compiled classes, read from a directory instead of the classpath. The payara-server-embedded
+     * profile keeps them off the test classpath, because the embedded server runs in the test JVM, and the web modules
+     * of an ear would otherwise load each other's JAX-RS applications from there.
+     */
+    private static final GenericArchive CLASSES = ShrinkWrap.create(GenericArchive.class)
+        .as(ExplodedImporter.class).importDirectory(System.getProperty("deploymentClassesDirectory"))
+        .as(GenericArchive.class);
+
 
     @Rule
     public final TestName name = new TestName();
@@ -85,20 +96,18 @@ public class EarTest {
     public static EnterpriseArchive getArchiveToDeploy() throws Exception {
 
         final JavaArchive library = ShrinkWrap.create(JavaArchive.class, "default-interface.jar") //
-            .addPackages(true, HelloEndpoint.class.getPackage());
+            .merge(CLASSES, Filters.include("/org/javaee7/jaxrs/ejb/lookup/iface/jar/.*"));
 
         final WebArchive war = ShrinkWrap.create(WebArchive.class, "default-interface.war") //
-            .addPackages(true, DefaultInterfaceApplication.class.getPackage()) //
+            .merge(CLASSES, "/WEB-INF/classes", //
+                Filters.include("/WEB-INF/classes/org/javaee7/jaxrs/ejb/lookup/iface/war/.*")) //
             .addAsLibraries(library) //
             .addAsWebInfResource(EmptyAsset.INSTANCE, "beans.xml"); //
         System.out.println(war.toString(true));
 
-        final WebArchive war1 = createSameBeanNameWar(1,
-            org.javaee7.jaxrs.ejb.lookup.sbn.war1.SameBeanNameApplication.class);
-        final WebArchive war2 = createSameBeanNameWar(2,
-            org.javaee7.jaxrs.ejb.lookup.sbn.war2.SameBeanNameApplication.class);
-        final WebArchive war3 = createSameBeanNameWar(3,
-            org.javaee7.jaxrs.ejb.lookup.sbn.war3.SameBeanNameApplication.class);
+        final WebArchive war1 = createSameBeanNameWar(1);
+        final WebArchive war2 = createSameBeanNameWar(2);
+        final WebArchive war3 = createSameBeanNameWar(3);
 
         final EnterpriseArchive ear = ShrinkWrap.create(EnterpriseArchive.class, "jaxrs-ejb-lookup.ear") //
             .addAsModule(war) //
@@ -111,9 +120,10 @@ public class EarTest {
     }
 
 
-    private static WebArchive createSameBeanNameWar(final int id, final Class<?> applicationConfigClass) {
+    private static WebArchive createSameBeanNameWar(final int id) {
         final WebArchive war = ShrinkWrap.create(WebArchive.class, "same-bean-name-" + id + ".war") //
-            .addPackages(true, applicationConfigClass.getPackage()) //
+            .merge(CLASSES, "/WEB-INF/classes", //
+                Filters.include("/WEB-INF/classes/org/javaee7/jaxrs/ejb/lookup/sbn/war" + id + "/.*")) //
             .addAsWebInfResource(EmptyAsset.INSTANCE, "beans.xml"); //
         System.out.println(war.toString(true));
         return war;
@@ -183,7 +193,6 @@ public class EarTest {
      */
     @Test
     public void testSameBeanNames() throws Exception {
-        // Relies on per-war context roots, which the embedded container doesn't apply to EAR deployments
         assumeFalse(Boolean.getBoolean("skipEAR"));
 
         final WebTarget t1 = this.targetBase.path("/same-bean-name-1/same-bean-name-app/same-bean-name-bean/ok");

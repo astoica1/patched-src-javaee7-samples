@@ -43,15 +43,16 @@
 
     <profiles>
         <profile>
-            <id>payara-server-embedded</id>
-            <properties>
-                <skipServletClientCertificateCommonName>true</skipServletClientCertificateCommonName>
-            </properties>
-        </profile>
-        <profile>
             <id>stable</id>
             <properties>
                 <skipServletClientCertificateCommonName>false</skipServletClientCertificateCommonName>
+            </properties>
+        </profile>
+        <!-- Must come after 'stable': when both are active, the later profile wins -->
+        <profile>
+            <id>payara-server-embedded</id>
+            <properties>
+                <skipServletClientCertificateCommonName>true</skipServletClientCertificateCommonName>
             </properties>
         </profile>
     </profiles>

@@ -16,7 +16,39 @@
     <packaging>war</packaging>
     <name>Java EE 7 Sample: jaxrs - ejb lookup</name>
 
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- The tests build the deployed archives from this directory, not from the classpath -->
+                    <systemPropertyVariables>
+                        <deploymentClassesDirectory>${project.build.outputDirectory}</deploymentClassesDirectory>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
     <profiles>
+        <!-- The embedded server runs in the test JVM, so its web modules can load anything on the test classpath.
+             Keep the deployed classes off it, otherwise every war of the ear loads the JAX-RS applications of the
+             other wars -->
+        <profile>
+            <id>payara-server-embedded</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <classesDirectory>${project.build.directory}/no-classes</classesDirectory>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
         <!-- Excludes EarTests, because ear packages are not supported on the microprofile -->
         <profile>
             <id>payara-micro-managed</id>
