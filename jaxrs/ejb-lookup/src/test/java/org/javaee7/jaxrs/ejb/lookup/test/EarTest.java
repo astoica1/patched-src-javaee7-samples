@@ -184,7 +184,7 @@ public class EarTest {
     @Test
     public void testSameBeanNames() throws Exception {
         // Relies on per-war context roots, which the embedded container doesn't apply to EAR deployments
-        assumeFalse(Boolean.getBoolean("skipEAR"));
+        assumeFalse("payara-embedded".equals(System.getProperty("javaEEServer")));
 
         final WebTarget t1 = this.targetBase.path("/same-bean-name-1/same-bean-name-app/same-bean-name-bean/ok");
         final String responseT1 = t1.request(MediaType.APPLICATION_JSON).get(String.class);

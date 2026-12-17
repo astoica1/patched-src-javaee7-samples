@@ -51,7 +51,7 @@
             <activation>
                 <property>
                     <name>payara.version</name>
-                    <value>/6\.*/</value>
+                    <value>/6\..*/</value>
                 </property>
             </activation>
             <modules>
