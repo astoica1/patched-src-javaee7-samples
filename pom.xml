@@ -871,6 +871,10 @@
                             <!-- payara-embedded-all bundles its own Faces API; a second copy (e.g. from the jsf parent) clashes with it -->
                             <classpathDependencyExcludes>
                                 <classpathDependencyExclude>jakarta.faces:jakarta.faces-api</classpathDependencyExclude>
+                                <!-- the EE 10 umbrella API jars also bundle the Faces API classes, whose UIComponentBase
+                                     calls Mojarra 4.0 internals missing from Payara's Mojarra (NoSuchMethodError on JSF pages) -->
+                                <classpathDependencyExclude>jakarta.platform:jakarta.jakartaee-api</classpathDependencyExclude>
+                                <classpathDependencyExclude>jakarta.platform:jakarta.jakartaee-web-api</classpathDependencyExclude>
                                 <!-- likewise for Metro: a standalone jaxws-rt (e.g. from the jaxws parent) clashes with the one bundled in payara-embedded-all -->
                                 <classpathDependencyExclude>com.sun.xml.ws:jaxws-rt</classpathDependencyExclude>
                             </classpathDependencyExcludes>
