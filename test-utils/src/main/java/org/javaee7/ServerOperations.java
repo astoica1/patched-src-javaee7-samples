@@ -97,9 +97,9 @@ public class ServerOperations {
 
         if ("glassfish-remote".equals(javaEEServer) || "payara-remote".equals(javaEEServer)) {
 
-            String gfHome = System.getProperty("payara.home");
+            String gfHome = CliCommands.getPayaraHome();
             if (gfHome == null) {
-                logger.info("payara.home not specified");
+                logger.info("Neither payara.home nor com.sun.aas.productRoot specified");
                 return;
             }
 
