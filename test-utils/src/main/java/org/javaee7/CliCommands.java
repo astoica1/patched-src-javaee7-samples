@@ -26,11 +26,19 @@ public class CliCommands {
         return payaraGlassFish(cliCommands, null);
     }
 
+    /**
+     * The Payara installation directory: {@code payara.home} when set (payara-server-managed profile), otherwise
+     * {@code com.sun.aas.productRoot}, which the Arquillian remote client sets in the test JVM.
+     */
+    static String getPayaraHome() {
+        return System.getProperty("payara.home", System.getProperty("com.sun.aas.productRoot"));
+    }
+
     public static int payaraGlassFish(List<String> cliCommands, List<String> output) {
 
-        String gfHome = System.getProperty("payara.home");
+        String gfHome = getPayaraHome();
         if (gfHome == null) {
-            logger.info("payara.home not specified");
+            logger.info("Neither payara.home nor com.sun.aas.productRoot specified");
             return -1;
         }
 
