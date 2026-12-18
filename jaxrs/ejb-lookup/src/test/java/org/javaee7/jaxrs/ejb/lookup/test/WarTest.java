@@ -40,16 +40,6 @@ import org.junit.runner.RunWith;
 @RunWith(Arquillian.class)
 public class WarTest {
 
-    /**
-     * This module's compiled classes, read from a directory instead of the classpath. The payara-server-embedded
-     * profile keeps them off the test classpath, because the embedded server runs in the test JVM, and the web modules
-     * of an ear would otherwise load each other's JAX-RS applications from there (see EarTest).
-     */
-    private static final GenericArchive CLASSES = ShrinkWrap.create(GenericArchive.class)
-        .as(ExplodedImporter.class).importDirectory(System.getProperty("deploymentClassesDirectory"))
-        .as(GenericArchive.class);
-
-
     @Rule
     public final TestName name = new TestName();
 
@@ -92,11 +82,18 @@ public class WarTest {
      */
     @Deployment
     public static WebArchive getArchiveToDeploy() throws Exception {
+        // This module's compiled classes, read from a directory instead of the classpath. The payara-server-embedded
+        // profile keeps them off the test classpath (see EarTest). Not a static field, because this class is also
+        // loaded in the container, where ShrinkWrap is not available.
+        final GenericArchive classes = ShrinkWrap.create(GenericArchive.class)
+            .as(ExplodedImporter.class).importDirectory(System.getProperty("deploymentClassesDirectory"))
+            .as(GenericArchive.class);
+
         final JavaArchive library = ShrinkWrap.create(JavaArchive.class, "WarTest-api.jar") //
-            .merge(CLASSES, Filters.include("/org/javaee7/jaxrs/ejb/lookup/iface/jar/.*"));
+            .merge(classes, Filters.include("/org/javaee7/jaxrs/ejb/lookup/iface/jar/.*"));
 
         final WebArchive module = ShrinkWrap.create(WebArchive.class, "WarTest.war") //
-            .merge(CLASSES, "/WEB-INF/classes", //
+            .merge(classes, "/WEB-INF/classes", //
                 Filters.include("/WEB-INF/classes/org/javaee7/jaxrs/ejb/lookup/iface/war/.*")) //
             .addAsLibraries(library) //
             .addAsWebInfResource(EmptyAsset.INSTANCE, "beans.xml"); //
