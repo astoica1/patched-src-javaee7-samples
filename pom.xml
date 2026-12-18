@@ -914,7 +914,8 @@
                         <configuration>
                             <systemPropertyVariables>
                                 <javaEEServer>payara-remote</javaEEServer>
-                                <payara.domain>${payara.domain}</payara.domain>
+                                <!-- No payara.domain here: its domain1 default would hide the running domain.
+                                     test-utils asks the server, unless -Dpayara.domain is passed explicitly. -->
                             </systemPropertyVariables>
                         </configuration>
                     </plugin>
