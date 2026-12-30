@@ -34,12 +34,11 @@
                                 <configuration>
                                     <classpathScope>test</classpathScope>
                                     <mainClass>org.eclipse.persistence.tools.weaving.jpa.StaticWeave</mainClass>
+                                    <!-- StaticWeave requires both a source and a target; they are the same to weave in place -->
                                     <arguments>
-                                        <argument>-persistenceinfo</argument>
+                                        <!-- source: the compiled classes to weave -->
                                         <argument>${project.build.outputDirectory}</argument>
-                                        <argument>-classpath</argument>
-                                        <argument>${project.build.outputDirectory}</argument>
-                                        <argument>${project.build.outputDirectory}</argument>
+                                        <!-- target: where to write the woven classes -->
                                         <argument>${project.build.outputDirectory}</argument>
                                     </arguments>
                                 </configuration>
